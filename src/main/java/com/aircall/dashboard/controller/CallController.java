@@ -3,6 +3,7 @@ package com.aircall.dashboard.controller;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -12,7 +13,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.aircall.dashboard.model.Call;
+import com.aircall.dashboard.dto.CallDetailResponse;
+import com.aircall.dashboard.dto.CallResponse;
+import com.aircall.dashboard.dto.NoteRequest;
+import com.aircall.dashboard.dto.NoteResponse;
+import com.aircall.dashboard.exception.CallNotFoundException;
 import com.aircall.dashboard.service.CallService;
 
 @RestController
@@ -26,32 +31,41 @@ public class CallController {
     }
 
     @GetMapping
-    public Map<String, List<Call>> getAllCalls() {
-        return Map.of("calls", callService.getAllCalls());
+    public Map<String, List<CallResponse>> getAllCalls() {
+        List<CallResponse> calls = callService.getAllCalls().stream()
+                .map(CallResponse::of)
+                .toList();
+        return Map.of("calls", calls);
     }
+
     @GetMapping("/{callId}")
-    public ResponseEntity<?> getCallById(@PathVariable String callId) {
+    public CallDetailResponse getCallById(@PathVariable String callId) {
         return callService.getCallById(callId)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "Call not found")));
+                .map(CallDetailResponse::of)
+                .orElseThrow(CallNotFoundException::new);
     }
+
     @PatchMapping("/{callId}/archive")
-    public ResponseEntity<?> archiveCall(@PathVariable String callId) {	
+    public CallResponse archiveCall(@PathVariable String callId) {
         return callService.archiveCall(callId)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "Call not found")));
+                .map(CallResponse::of)
+                .orElseThrow(CallNotFoundException::new);
     }
+
     @PostMapping("/{callId}/notes")
     public ResponseEntity<?> addNoteToCall(
             @PathVariable String callId,
-            @RequestBody(required = false) Map<String, String> body) {
+            @RequestBody(required = false) NoteRequest request) {
 
-        if (body == null || body.get("content") == null || body.get("content").isBlank()) {
-            return ResponseEntity.status(400).body(Map.of("error", "Content is required"));
+        if (request == null || request.content() == null || request.content().isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "Content is required"));
         }
 
-        return callService.addNote(callId, body.get("content"))
-                .<ResponseEntity<?>>map(note -> ResponseEntity.status(201).body(note))
-                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("error", "Call not found")));
+        NoteResponse note = callService.addNote(callId, request.content())
+                .map(NoteResponse::of)
+                .orElseThrow(CallNotFoundException::new);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(note);
     }
 }

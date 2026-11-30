@@ -11,15 +11,11 @@ public class Call {
     private String id;
     private String direction;
     private String from;
-    private String to;
-    @JsonProperty("call_type")
+    private String to;   
     private String callType;
     private int duration;
-    @JsonProperty("is_archived")
-    private boolean isArchived;
-    @JsonProperty("created_at")
+    private boolean isArchived;   
     private Instant createdAt;
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<Note> notes = new ArrayList<>();
 
 
